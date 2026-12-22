@@ -1,0 +1,125 @@
+:root {
+  color-scheme: light;
+  --tint: #2f4b8f;
+  --pale: #dce4f2;
+  --paper: #fbfcfe;
+  --ink: #17203a;
+  --muted: #56617f;
+  --leak: #c8352b; /* reserved for anything an attacker can read */
+  --gutter: max(1.25rem, calc((100vw - 68rem) / 2));
+  --mono: 'Martian Mono Variable', ui-monospace, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  font-size: 1.0625rem;
+  line-height: 1.55;
+}
+
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+h2 {
+  margin: 0 0 1rem;
+  max-width: 18ch;
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
+}
+
+h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--tint);
+  outline-offset: 3px;
+}
+
+/* Shared by both labs */
+.lab {
+  padding: clamp(4rem, 9vw, 7rem) var(--gutter) 0;
+  scroll-margin-top: 0;
+}
+.lab:last-child {
+  padding-bottom: clamp(4rem, 9vw, 7rem);
+}
+.lead {
+  max-width: 62ch;
+  margin: 0 0 2rem;
+}
+.explain {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 1.5rem 3rem;
+  margin-top: 3rem;
+}
+.explain p {
+  max-width: 58ch;
+  margin: 0 0 1rem;
+}
+.button {
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  border: 1.5px solid var(--tint);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--tint);
+  font-weight: 600;
+  cursor: pointer;
+}
+.button:hover:not(:disabled, [aria-pressed='true']) {
+  background: var(--pale);
+}
+.button:disabled {
+  border-color: #aab4cb;
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.button[aria-pressed='true'] {
+  background: var(--tint);
+  color: #fff;
+}
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 48rem) {
+  .explain {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
