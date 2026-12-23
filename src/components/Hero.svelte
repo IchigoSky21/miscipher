@@ -136,7 +136,7 @@
     </h1>
     <p>{i18n.t.hero.lead}</p>
     <ul>
-      {#each ['#ecb', '#nonce', '#forge', '#challenge'] as href, i (href)}
+      {#each ['#intro', '#ecb', '#nonce', '#forge', '#challenge'] as href, i (href)}
         <li><a {href}>{i18n.t.hero.links[i]}</a></li>
       {/each}
     </ul>

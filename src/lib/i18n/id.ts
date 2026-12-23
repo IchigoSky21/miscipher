@@ -15,14 +15,57 @@ export const id = {
   readSource: 'Baca sumbernya',
   deeper: 'Lihat rumus dan istilahnya',
   sectionsLabel: 'Bagian halaman',
-  sections: { ecb: 'ECB', nonce: 'Nonce', forge: 'Pemalsuan', challenge: 'Tantangan' },
+  toTop: 'Kembali ke atas',
+  sections: { intro: 'Dasar', ecb: 'ECB', nonce: 'Nonce', forge: 'Pemalsuan', challenge: 'Tantangan' },
   hero: {
     title: ['Terenkripsi.', 'Masih terbaca.'],
     lead: 'Algoritmenya kuat, cara pakainya yang salah. Coba tiga kesalahan enkripsi yang umum, lihat apa yang bocor, lalu uji matamu dengan kode sungguhan.',
-    links: ['Pola yang tembus di ECB', 'Nonce yang dipakai dua kali', 'Pesan palsu yang lolos', 'Tantangan periksa kode'],
+    links: ['Mulai dari dasarnya', 'Pola yang tembus di ECB', 'Nonce yang dipakai dua kali', 'Pesan palsu yang lolos', 'Tantangan periksa kode'],
     caption: 'Motif amplop ini digambar dari ciphertext suratnya. Terawang dengan kursor atau jarimu.',
     letter:
       'Untuk bagian keuangan. Kirim lima puluh juta ke rekening Rina sebelum Jumat. Kode brankas masih empat empat satu tujuh. Kunci cadangan ada di laci kedua, di bawah map biru. Jangan bahas ini lewat telepon. Bakar surat ini setelah dibaca. ',
+  },
+  intro: {
+    title: 'Kenalan dulu dengan enkripsi',
+    lead: 'Enkripsi mengacak pesan supaya hanya pemegang kunci yang bisa membacanya. Kamu memakainya setiap hari: saat chat, membuka situs HTTPS, memakai Wi-Fi, dan membayar lewat aplikasi.',
+    message: 'Tulis satu pesan untuk dikunci',
+    example: 'Ketemu jam 7 di stasiun',
+    again: 'Kunci ulang',
+    partsLabel: 'Bagian pesan terenkripsi',
+    secret: 'Rahasia',
+    sent: 'Ikut dikirim',
+    empty: 'kosong',
+    parts: {
+      key: {
+        name: 'Kunci',
+        meaning: 'Dipakai untuk mengunci sekaligus membuka pesan. Siapa pun yang memegangnya bisa membaca semuanya, jadi bagian ini tidak boleh bocor.',
+      },
+      nonce: {
+        name: 'Nonce',
+        meaning: 'Angka sekali pakai. Berkat nonce, pesan yang sama pun menghasilkan ciphertext berbeda setiap kali dikunci. Boleh dilihat orang, tapi tidak boleh dipakai dua kali.',
+      },
+      ciphertext: {
+        name: 'Ciphertext',
+        meaning: 'Pesanmu setelah diacak. Tanpa kunci, isinya hanya deretan byte tanpa arti. Panjangnya masih sama dengan pesan aslinya.',
+      },
+      tag: {
+        name: 'Tag',
+        meaning: 'Segel yang ikut dikirim bersama pesan. Kalau satu huruf saja diubah di jalan, segelnya tidak cocok lagi dan pesan ditolak.',
+      },
+    },
+    impact: {
+      title: 'Apa dampaknya kalau salah pakai',
+      body: 'Algoritmanya jarang menjadi titik lemah. Yang sering jebol adalah cara memakainya, dan aplikasinya tetap terlihat normal.',
+      items: [
+        { title: 'Isinya terbaca', body: 'Pola gambar atau isi pesan bisa ditebak, tanpa penyerang pernah memegang kuncinya.', href: '#ecb', link: 'Lihat polanya bocor' },
+        { title: 'Pesannya dipalsukan', body: 'Perintah transfer bisa diganti di tengah jalan, dan server tetap menerimanya sebagai pesan asli.', href: '#forge', link: 'Coba memalsukannya' },
+        { title: 'Kesalahannya lolos review', body: 'Kode yang salah tetap berjalan dan lolos tes biasa. Yang bisa menangkapnya adalah orang yang tahu apa yang dicari.', href: '#challenge', link: 'Uji matamu' },
+      ],
+    },
+    use: {
+      title: 'Apa yang bisa kamu lakukan di sini',
+      body: 'Di setiap modul kamu menjadi penyerang: jalankan cara yang salah, lihat apa yang bocor, lalu pindah ke cara yang benar. Cocok untuk mahasiswa, developer, dan siapa pun yang penasaran. Tidak perlu latar belakang matematika, dan rumusnya tersedia kalau kamu mau.',
+    },
   },
   ecb: {
     title: 'ECB menyamarkan warna, bukan bentuk',

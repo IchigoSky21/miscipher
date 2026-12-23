@@ -50,10 +50,11 @@ Semua demo hanya menyerang data contoh atau data yang kamu ketik sendiri. Tidak 
 ## Cara memakai
 
 1. Buka [Miscipher](https://miscipher.vercel.app/). Bahasa dan tema bisa diganti dari header.
-2. Di modul **ECB**, pilih gambar contoh atau unggah gambarmu. Klik satu blok untuk menyorot semua kembarannya, lalu pindah ke **Benar** dan lihat kembarannya hilang.
-3. Di modul **Nonce**, tebak satu kata lalu geser posisinya. Kalau hasilnya terbaca, itu potongan pesan yang lain. Tekan **Simpan potongan ini** untuk menyusun kedua pesan.
-4. Di modul **Pemalsuan**, ubah isi pesan. Kirim dengan tag lama, lalu dengan tag palsu, dan bandingkan cap dari server.
-5. Uji matamu di **Tantangan**: delapan potongan kode, tentukan mana yang aman dan mana yang bermasalah.
+2. Mulai dari **Dasar**: kunci satu pesan, lalu ketuk tiap bagiannya untuk mengenal kunci, nonce, ciphertext, dan tag.
+3. Di modul **ECB**, pilih gambar contoh atau unggah gambarmu. Klik satu blok untuk menyorot semua kembarannya, lalu pindah ke **Benar** dan lihat kembarannya hilang.
+4. Di modul **Nonce**, tebak satu kata lalu geser posisinya. Kalau hasilnya terbaca, itu potongan pesan yang lain. Tekan **Simpan potongan ini** untuk menyusun kedua pesan.
+5. Di modul **Pemalsuan**, ubah isi pesan. Kirim dengan tag lama, lalu dengan tag palsu, dan bandingkan cap dari server.
+6. Uji matamu di **Tantangan**: delapan potongan kode, tentukan mana yang aman dan mana yang bermasalah.
 
 ## Modul
 
@@ -68,6 +69,7 @@ Bagian **Tantangan** melengkapi ketiganya dengan soal periksa kode, termasuk has
 ## Fitur
 
 - **Serangan sungguhan**: pesan palsu di modul Pemalsuan diperiksa oleh dekripsi AES-GCM asli dari WebCrypto, bukan simulasi hasil.
+- **Pengantar untuk pemula**: demo kecil yang mengenalkan istilah inti dari pesanmu sendiri, sebelum masuk ke modul.
 - **Penjelasan berlapis**: alasan singkat, contoh kode salah dan benar, lalu rumus dan istilah yang bisa dibuka kalau dibutuhkan.
 - **Dwibahasa**: Indonesia dan Inggris. Pilihannya diingat di browser.
 - **Mode terang dan gelap**: awalnya mengikuti setelan perangkat, lalu mengingat pilihanmu. Tema baru menyebar dari tombolnya.
@@ -153,8 +155,8 @@ Pesan, gambar, dan skor tantangan tidak disimpan.
 ├── src/
 │   ├── App.svelte             # header, urutan modul, footer
 │   ├── app.css                # warna kedua tema dan gaya bersama
-│   ├── modules/               # EcbLab, NonceLab, ForgeLab, Challenge
-│   ├── components/            # toggle, contoh kode, kasus nyata, rumus
+│   ├── modules/               # Intro, EcbLab, NonceLab, ForgeLab, Challenge
+│   ├── components/            # toggle, contoh kode, kasus nyata, tombol ke atas
 │   └── lib/
 │       ├── crypto/            # aes, ctr, gcm, blocks, crib (tanpa UI)
 │       ├── i18n/              # kamus ID dan EN

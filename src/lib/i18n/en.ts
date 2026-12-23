@@ -14,14 +14,57 @@ export const en: Dict = {
   readSource: 'Read the source',
   deeper: 'See the formula and terms',
   sectionsLabel: 'Page sections',
-  sections: { ecb: 'ECB', nonce: 'Nonce', forge: 'Forgery', challenge: 'Challenge' },
+  toTop: 'Back to top',
+  sections: { intro: 'Basics', ecb: 'ECB', nonce: 'Nonce', forge: 'Forgery', challenge: 'Challenge' },
   hero: {
     title: ['Encrypted.', 'Still readable.'],
     lead: 'The algorithm is strong. The way it is used is not. Try three common encryption mistakes, see what leaks, then test your eye on real code.',
-    links: ['The pattern that shows through ECB', 'The nonce that was used twice', 'The fake message that got through', 'The code review challenge'],
+    links: ['Start with the basics', 'The pattern that shows through ECB', 'The nonce that was used twice', 'The fake message that got through', 'The code review challenge'],
     caption: 'This envelope pattern is drawn from the letter’s ciphertext. Hold it to the light with your cursor or finger.',
     letter:
       'To the finance desk. Send fifty thousand to the Geneva account before Friday. The safe code is still four four one seven. The spare key is in the second drawer, under the blue folder. Do not discuss this by phone. Burn this letter after reading. ',
+  },
+  intro: {
+    title: 'First, meet encryption',
+    lead: 'Encryption scrambles a message so that only someone with the key can read it. You use it every day: when you chat, open an HTTPS site, join Wi-Fi, or pay in an app.',
+    message: 'Write a message to lock',
+    example: 'Meet at the station at 7',
+    again: 'Lock it again',
+    partsLabel: 'Parts of an encrypted message',
+    secret: 'Secret',
+    sent: 'Sent along',
+    empty: 'empty',
+    parts: {
+      key: {
+        name: 'Key',
+        meaning: 'It both locks and opens the message. Anyone who holds it can read everything, so this is the part that must not leak.',
+      },
+      nonce: {
+        name: 'Nonce',
+        meaning: 'A number used once. Thanks to it, even the same message gives different ciphertext every time you lock it. Others may see it, but it must never be used twice.',
+      },
+      ciphertext: {
+        name: 'Ciphertext',
+        meaning: 'Your message after scrambling. Without the key it is only meaningless bytes. It is still as long as the original message.',
+      },
+      tag: {
+        name: 'Tag',
+        meaning: 'A seal sent along with the message. If even one letter is changed on the way, the seal no longer matches and the message is rejected.',
+      },
+    },
+    impact: {
+      title: 'What happens when it is used wrong',
+      body: 'The algorithm is rarely the weak point. What usually breaks is the way it is used, and the app still looks normal.',
+      items: [
+        { title: 'The content can be read', body: 'The pattern in an image or the text of a message can be guessed, without the attacker ever holding the key.', href: '#ecb', link: 'See the pattern leak' },
+        { title: 'Messages can be faked', body: 'A transfer order can be swapped on the way, and the server still accepts it as genuine.', href: '#forge', link: 'Try faking one' },
+        { title: 'The mistake passes review', body: 'Wrong code still runs and passes ordinary tests. It takes someone who knows what to look for.', href: '#challenge', link: 'Test your eye' },
+      ],
+    },
+    use: {
+      title: 'What you can do here',
+      body: 'In every module you are the attacker: run it the wrong way, see what leaks, then switch to the right way. It suits students, developers, and anyone curious. No maths background needed, and the formulas are there if you want them.',
+    },
   },
   ecb: {
     title: 'ECB hides the colors, not the shape',

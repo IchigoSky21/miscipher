@@ -1,18 +1,20 @@
 <script lang="ts">
   import Hero from './components/Hero.svelte';
+  import ToTop from './components/ToTop.svelte';
   import ThemeToggle from './components/ThemeToggle.svelte';
   import { hasWebCrypto } from './lib/crypto/ctr';
   import { i18n, type Lang } from './lib/i18n/store.svelte';
   import Challenge from './modules/Challenge.svelte';
   import EcbLab from './modules/EcbLab.svelte';
   import ForgeLab from './modules/ForgeLab.svelte';
+  import Intro from './modules/Intro.svelte';
   import NonceLab from './modules/NonceLab.svelte';
 
   const languages: { code: Lang; label: string; name: string }[] = [
     { code: 'id', label: 'ID', name: 'Bahasa Indonesia' },
     { code: 'en', label: 'EN', name: 'English' },
   ];
-  const sections = ['ecb', 'nonce', 'forge', 'challenge'] as const;
+  const sections = ['intro', 'ecb', 'nonce', 'forge', 'challenge'] as const;
   const ready = hasWebCrypto();
 
   $effect(() => {
@@ -43,6 +45,7 @@
 <main id="top">
   <Hero />
   {#if ready}
+    <Intro />
     <EcbLab />
     <NonceLab />
     <ForgeLab />
@@ -56,6 +59,7 @@
   <p>{i18n.t.footer.warning}</p>
   <p>{i18n.t.footer.privacy}</p>
 </footer>
+<ToTop />
 
 <style>
   header {
