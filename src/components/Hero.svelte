@@ -2,76 +2,133 @@
   import { counterBlock, encryptCtr, hasWebCrypto, randomBytes } from '../lib/crypto/ctr';
   import { toBytes } from '../lib/crypto/crib';
   import { i18n } from '../lib/i18n/store.svelte';
+  import { prefersReducedMotion } from '../lib/motion';
+  import { theme } from '../lib/theme.svelte';
+  import { drawTint } from '../lib/tint';
 
-  const TILE = 26;
-  let canvas: HTMLCanvasElement;
-  let light: HTMLDivElement;
+  const DRIFT = 5200; // ms, one unprompted pass of the light, then it rests
   const letter = $derived(i18n.t.hero.letter.repeat(6));
 
-  /** One bit of ciphertext decides how each tile is turned. */
-  function drawTint(bits: Uint8Array) {
-    const { clientWidth: width, clientHeight: height } = canvas;
-    const ratio = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = width * ratio;
-    canvas.height = height * ratio;
-    const c = canvas.getContext('2d')!;
-    c.scale(ratio, ratio);
-    c.strokeStyle = '#2f4b8f';
-    c.lineWidth = 3;
-    const columns = Math.ceil(width / TILE);
-    const rows = Math.ceil(height / TILE);
-    c.beginPath();
-    for (let row = 0; row < rows; row++) {
-      for (let column = 0; column < columns; column++) {
-        const index = (row * columns + column) % (bits.length * 8);
-        const flipped = (bits[index >> 3] >> (index & 7)) & 1;
-        const x = column * TILE;
-        const y = row * TILE;
-        const corners = flipped
-          ? [[x + TILE, y, 0.5], [x, y + TILE, 1.5]]
-          : [[x, y, 0], [x + TILE, y + TILE, 1]];
-        for (const [cx, cy, start] of corners) {
-          for (const radius of [TILE * 0.3, TILE * 0.5, TILE * 0.7]) {
-            c.moveTo(cx + radius * Math.cos(start * Math.PI), cy + radius * Math.sin(start * Math.PI));
-            c.arc(cx, cy, radius, start * Math.PI, (start + 0.5) * Math.PI);
-          }
-        }
-      }
-    }
-    c.stroke();
-  }
+  let bits = $state.raw<Uint8Array | null>(null);
+  let section: HTMLElement;
+  let canvas: HTMLCanvasElement;
+  let lens: HTMLDivElement;
+  let sheet: HTMLDivElement;
 
   $effect(() => {
     const plain = toBytes(letter);
     let stale = false;
-    let bits: Uint8Array | null = null;
-    const observer = new ResizeObserver(() => bits && drawTint(bits));
     const ciphertext = hasWebCrypto()
       ? encryptCtr(randomBytes(16), counterBlock(randomBytes(12)), plain)
       : Promise.resolve(randomBytes(plain.length));
     void ciphertext.then((bytes) => {
-      if (stale) return;
-      bits = bytes;
-      observer.observe(canvas);
+      if (!stale) bits = bytes;
     });
     return () => {
       stale = true;
-      observer.disconnect();
     };
   });
 
-  function moveLight(event: PointerEvent) {
-    const box = light.getBoundingClientRect();
-    light.style.setProperty('--x', `${event.clientX - box.left}px`);
-    light.style.setProperty('--y', `${event.clientY - box.top}px`);
-  }
+  $effect(() => {
+    if (!bits) return;
+    const pattern = bits;
+    const colors = theme.current;
+    drawTint(canvas, pattern, colors);
+    const observer = new ResizeObserver(() => drawTint(canvas, pattern, colors));
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  });
+
+  /**
+   * The light is a round window that moves over the letter while the letter
+   * moves the opposite way inside it. Only transforms change, so the GPU can
+   * do the work and the text is never repainted.
+   */
+  $effect(() => {
+    let width = 0;
+    let height = 0;
+    let x = 0;
+    let y = 0;
+    let target = { x: 0, y: 0 };
+    let touched = false;
+    let driftTime = 0;
+    let last = 0;
+    let frame = 0;
+    let visible = false;
+
+    const drift = (progress: number) => {
+      const swing = Math.sin(progress * Math.PI * 2);
+      return width > 768
+        ? { x: width * (0.74 + 0.1 * swing), y: height * (0.38 + 0.14 * Math.sin(progress * Math.PI * 4)) }
+        : { x: width * (0.52 + 0.2 * swing), y: 118 + 22 * Math.sin(progress * Math.PI * 4) };
+    };
+    const place = () => {
+      lens.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+      sheet.style.transform = `translate3d(${-x}px, ${-y}px, 0)`;
+    };
+    const tick = (now: number) => {
+      const elapsed = last ? Math.min(50, now - last) : 16;
+      last = now;
+      if (!touched) {
+        driftTime = Math.min(DRIFT, driftTime + elapsed);
+        target = drift(driftTime / DRIFT);
+      }
+      const ease = 1 - Math.exp(-elapsed / 90);
+      x += (target.x - x) * ease;
+      y += (target.y - y) * ease;
+      place();
+      const resting = Math.hypot(target.x - x, target.y - y) < 0.3 && (touched || driftTime >= DRIFT);
+      frame = 0;
+      if (visible && !resting) wake();
+      else last = 0;
+    };
+    const wake = () => {
+      if (!frame) frame = requestAnimationFrame(tick);
+    };
+    const follow = (event: PointerEvent) => {
+      const box = section.getBoundingClientRect();
+      target = { x: event.clientX - box.left, y: event.clientY - box.top };
+      touched = true;
+      if (prefersReducedMotion()) {
+        ({ x, y } = target);
+        place();
+      } else wake();
+    };
+
+    const size = new ResizeObserver(() => {
+      width = section.clientWidth;
+      height = section.clientHeight;
+      sheet.style.width = `${width}px`;
+      sheet.style.height = `${height}px`;
+      if (!touched) {
+        ({ x, y } = target = drift(driftTime / DRIFT));
+        place();
+      }
+    });
+    const seen = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible && !prefersReducedMotion()) wake();
+    });
+    size.observe(section);
+    seen.observe(section);
+    section.addEventListener('pointermove', follow, { passive: true });
+    section.addEventListener('pointerdown', follow, { passive: true });
+    return () => {
+      size.disconnect();
+      seen.disconnect();
+      cancelAnimationFrame(frame);
+      section.removeEventListener('pointermove', follow);
+      section.removeEventListener('pointerdown', follow);
+    };
+  });
 </script>
 
-<!-- Decorative light only. Everything meaningful sits in the window below. -->
-<!-- svelte-ignore a11y_no_static_element_interactions -->
-<section onpointermove={moveLight} onpointerdown={moveLight}>
+<section bind:this={section}>
   <canvas bind:this={canvas} aria-hidden="true"></canvas>
-  <div class="light" bind:this={light} aria-hidden="true"><p>{letter}</p></div>
+  <div class="unsealed letter" aria-hidden="true"><p>{letter}</p></div>
+  <div class="lens" bind:this={lens} aria-hidden="true">
+    <div class="sheet letter" bind:this={sheet}><p>{letter}</p></div>
+  </div>
 
   <div class="window">
     <h1>
@@ -79,8 +136,9 @@
     </h1>
     <p>{i18n.t.hero.lead}</p>
     <ul>
-      <li><a href="#ecb">{i18n.t.hero.links[0]}</a></li>
-      <li><a href="#nonce">{i18n.t.hero.links[1]}</a></li>
+      {#each ['#ecb', '#nonce', '#forge', '#challenge'] as href, i (href)}
+        <li><a {href}>{i18n.t.hero.links[i]}</a></li>
+      {/each}
     </ul>
   </div>
 </section>
@@ -93,32 +151,68 @@
     align-items: flex-end;
     min-height: min(40rem, 82svh);
     padding: 3rem var(--gutter);
-    overflow: hidden;
+    overflow: clip;
     background: var(--pale);
     touch-action: pan-y;
   }
   canvas,
-  .light {
+  .unsealed {
     position: absolute;
     inset: 0;
     width: 100%;
     height: 100%;
   }
-  .light {
-    --x: 76%;
-    --y: 38%;
-    background: rgb(251 252 254 / 0.9);
-    mask-image: radial-gradient(circle 13rem at var(--x) var(--y), #000 55%, transparent);
+  .letter {
+    background: var(--sheet);
     pointer-events: none;
     user-select: none;
   }
-  .light p {
+  .letter p {
     margin: 0;
     padding: 1.5rem 1.25rem;
     color: var(--leak);
     font-size: 1.625rem;
     font-weight: 600;
     line-height: 1.5;
+  }
+  .lens {
+    --radius: 13rem;
+    position: absolute;
+    top: calc(var(--radius) * -1);
+    left: calc(var(--radius) * -1);
+    width: calc(var(--radius) * 2);
+    height: calc(var(--radius) * 2);
+    overflow: hidden;
+    mask-image: radial-gradient(closest-side, #000 55%, transparent);
+    pointer-events: none;
+    will-change: transform;
+  }
+  .sheet {
+    position: absolute;
+    top: var(--radius);
+    left: var(--radius);
+    will-change: transform;
+  }
+  .unsealed {
+    opacity: 0;
+  }
+  /* Scrolling away holds the whole envelope up to the light. */
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      section {
+        view-timeline: --envelope;
+      }
+      .unsealed {
+        animation: unseal linear both;
+        animation-timeline: --envelope;
+        animation-range: exit 0% exit 65%;
+      }
+    }
+  }
+  @keyframes unseal {
+    to {
+      opacity: 1;
+    }
   }
   .window {
     position: relative;
@@ -149,7 +243,7 @@
   a {
     display: inline-block;
     padding: 0.4rem 0;
-    color: var(--tint);
+    color: var(--accent);
     font-weight: 600;
     text-underline-offset: 4px;
   }
@@ -165,12 +259,10 @@
     section {
       padding: 15rem 1rem 1rem;
     }
-    .light {
-      --x: 55%;
-      --y: 7.5rem;
-      mask-image: radial-gradient(circle 8.5rem at var(--x) var(--y), #000 60%, transparent);
+    .lens {
+      --radius: 8.5rem;
     }
-    .light p {
+    .letter p {
       font-size: 1.3125rem;
     }
     .window {

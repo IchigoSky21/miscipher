@@ -1,7 +1,10 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import CodeSample from '../components/CodeSample.svelte';
+  import Deeper from '../components/Deeper.svelte';
   import ModeToggle, { type Mode } from '../components/ModeToggle.svelte';
+  import RealCase from '../components/RealCase.svelte';
+  import Seam from '../components/Seam.svelte';
   import {
     applyCrib,
     MIN_CRIB,
@@ -15,8 +18,10 @@
   } from '../lib/crypto/crib';
   import { counterBlock, encryptCtr, randomBytes } from '../lib/crypto/ctr';
   import { dictionaries, i18n } from '../lib/i18n/store.svelte';
+  import { easeInOut, onFirstView, prefersReducedMotion, tween } from '../lib/motion';
 
   const MAX_MESSAGE = 64;
+  const DEMO_START = 14;
   const CELL = 26; // px, mirrors --cell below
   const code = {
     wrong: `const nonce = new Uint8Array(12); // always zero
@@ -53,7 +58,8 @@ const seal = (message) =>
   let messages = $state<[string, string]>([...i18n.t.nonce.defaults]);
   let ciphertexts = $state.raw<[Uint8Array, Uint8Array]>([new Uint8Array(), new Uint8Array()]);
   let crib = $state(i18n.t.nonce.cribs[0]);
-  let position = $state(0);
+  let position = $state(prefersReducedMotion() ? 0 : DEMO_START);
+  let gliding = $state(false);
   let owner = $state<0 | 1>(0);
   let pieces = $state.raw<Piece[]>([]);
   let scroller = $state<HTMLDivElement>();
@@ -62,11 +68,13 @@ const seal = (message) =>
   $effect(() => {
     const next = i18n.t.nonce;
     untrack(() => {
+      if (messages[0] === next.defaults[0] && messages[1] === next.defaults[1]) return;
       const others = Object.values(dictionaries).map((dict) => dict.nonce);
       if (others.some(({ defaults }) => defaults[0] === messages[0] && defaults[1] === messages[1])) {
         messages = [...next.defaults];
         if (others.some(({ cribs }) => cribs.includes(crib))) {
           crib = next.cribs[0];
+          cancelGlide();
           position = 0;
           owner = 0;
         }
@@ -133,25 +141,61 @@ const seal = (message) =>
     return byte === 0x20 ? '␣' : (printable(byte) ?? '×');
   }
 
+  let stopTween = () => {};
+  let explored = false;
+
+  function cancelGlide() {
+    explored = true;
+    stopTween();
+    gliding = false;
+  }
+
+  /** Drags the guess through every position in between, the way an attacker would. */
+  function glideTo(target: number) {
+    cancelGlide();
+    const from = offset;
+    if (from === target) return;
+    gliding = true;
+    stopTween = tween(Math.min(900, 250 + Math.abs(target - from) * 45), (progress) => {
+      position = Math.round(from + (target - from) * easeInOut(progress));
+      if (progress === 1) gliding = false;
+    });
+  }
+
+  // First visit: slide the example guess into place once.
+  $effect(() => {
+    if (!scroller) return;
+    const stop = onFirstView(
+      scroller,
+      () => {
+        if (!explored) glideTo(0);
+      },
+      0.8,
+    );
+    return stop;
+  });
+  $effect(() => () => stopTween());
+
   function save() {
     pieces = [...pieces, { offset, owner, guess: cribBytes, result }];
   }
-
-  const inWindow = (i: number) => !problem && i >= offset && i < offset + cribBytes.length;
 </script>
 
 {#snippet row(label: string, cells: ArrayLike<string>, kind: string)}
   <div class="row {kind}">
     <span class="label">{label}</span>
     {#each { length: xored.length }, i}
-      <span class={['cell', { active: inWindow(i) }]}>{cells[i] ?? ''}</span>
+      <span class={['cell', { filled: cells[i] }]}>{cells[i] ?? ''}</span>
     {/each}
   </div>
 {/snippet}
 
 <section class="lab" id="nonce" aria-labelledby="nonce-title">
-  <h2 id="nonce-title">{t.title}</h2>
-  <p class="lead">{t.lead}</p>
+  <Seam />
+  <div class="lab-head">
+    <h2 id="nonce-title">{t.title}</h2>
+    <p class="lead">{t.lead}</p>
+  </div>
 
   <ModeToggle
     bind:mode
@@ -173,11 +217,14 @@ const seal = (message) =>
   <div class="attack">
     <label>
       {t.cribLabel}
-      <input type="text" maxlength={MAX_MESSAGE} autocomplete="off" spellcheck="false" bind:value={crib} />
+      <input type="text" maxlength={MAX_MESSAGE} autocomplete="off" spellcheck="false" bind:value={crib} oninput={cancelGlide} />
     </label>
     <div class="chips" role="group" aria-label={t.tryThese}>
       {#each t.cribs as option (option)}
-        <button type="button" class="button" aria-pressed={crib === option} onclick={() => (crib = option)}
+        <button type="button" class="button" aria-pressed={crib === option} onclick={() => {
+            cancelGlide();
+            crib = option;
+          }}
           >{option.trim()}</button
         >
       {/each}
@@ -188,19 +235,25 @@ const seal = (message) =>
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div class="table" bind:this={scroller} role="region" aria-label={t.gridLabel} tabindex="0">
       <div class="rows" aria-hidden="true">
+        {#if !problem}
+          <div
+            class={['window', { readable }]}
+            style:width="{cribBytes.length * CELL}px"
+            style:transform="translateX({offset * CELL}px)"
+          >
+            <div class="letters">
+              {#each cribBytes as byte, i (i)}<span class="cell">{glyph(byte)}</span>{/each}
+            </div>
+            <div class="letters outcome">
+              {#each result as byte, i (i)}<span class="cell" style:--i={i}>{glyph(byte)}</span>{/each}
+            </div>
+          </div>
+        {/if}
         {@render row(t.ciphertext(1), Array.from(ciphertexts[0], toHex), 'hex')}
         {@render row(t.ciphertext(2), Array.from(ciphertexts[1], toHex), 'hex')}
         {@render row(t.xored, Array.from(xored, toHex), 'hex xored')}
-        {@render row(
-          t.crib,
-          Array.from(xored, (_, i) => (inWindow(i) ? glyph(cribBytes[i - offset]) : '')),
-          'guess',
-        )}
-        {@render row(
-          t.result,
-          Array.from(xored, (_, i) => (inWindow(i) ? glyph(result[i - offset]) : '')),
-          readable ? 'result readable' : 'result',
-        )}
+        {@render row(t.crib, [], 'guess')}
+        {@render row(t.result, [], 'result')}
         {#if pieces.length > 0}
           {@render row(t.recovered(1), recovered[0].map(glyph), 'recovered')}
           {@render row(t.recovered(2), recovered[1].map(glyph), 'recovered')}
@@ -217,11 +270,14 @@ const seal = (message) =>
       max={lastOffset}
       value={offset}
       disabled={problem !== null}
-      oninput={(event) => (position = event.currentTarget.valueAsNumber)}
+      oninput={(event) => {
+        cancelGlide();
+        position = event.currentTarget.valueAsNumber;
+      }}
     />
   </label>
 
-  <p class={['verdict', { leaking: readable }]} aria-live="polite">
+  <p class={['verdict', { leaking: readable }]} aria-live={gliding ? 'off' : 'polite'}>
     {problem ?? (readable ? t.readable(String.fromCharCode(...result).trim()) : t.unreadable)}
   </p>
 
@@ -237,7 +293,7 @@ const seal = (message) =>
                   type="button"
                   class="button candidate"
                   aria-pressed={candidate.offset === offset}
-                  onclick={() => (position = candidate.offset)}
+                  onclick={() => glideTo(candidate.offset)}
                   >{candidate.offset}: <span>{candidate.text.replaceAll(' ', '␣')}</span></button
                 >
               </li>
@@ -261,7 +317,7 @@ const seal = (message) =>
             <button type="button" class="button" onclick={() => (pieces = [])}>{t.reset}</button>
           {/if}
         </div>
-        {#if !savable}<p class="note">{t.saveBlocked}</p>{/if}
+        <p class={['note', { hidden: savable }]}>{t.saveBlocked}</p>
       </div>
     </div>
   {/if}
@@ -274,6 +330,8 @@ const seal = (message) =>
     </div>
     <CodeSample {mode} {code} />
   </div>
+  <Deeper {...t.deeper} />
+  <RealCase content={t.realCase} href="https://papers.mathyvanhoef.com/ccs2017.pdf" />
 </section>
 
 <style>
@@ -294,9 +352,9 @@ const seal = (message) =>
     min-height: 2.75rem;
     margin-top: 0.35rem;
     padding: 0.5rem 0.75rem;
-    border: 1.5px solid #8492b5;
+    border: 1.5px solid var(--line);
     border-radius: 6px;
-    background: #fff;
+    background: var(--field);
     font-weight: 400;
   }
   .attack {
@@ -318,23 +376,27 @@ const seal = (message) =>
   .table {
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    border-block: 1.5px solid var(--tint);
+    border-block: 1.5px solid var(--accent);
   }
   .rows {
     --cell: 26px;
+    --row: 2rem;
+    --label: 8.25rem;
+    position: relative;
     width: max-content;
     padding: 0.5rem 0;
   }
   .row {
+    position: relative; /* above the moving frame */
     display: flex;
-    height: 2rem;
+    height: var(--row);
     align-items: center;
   }
   .label {
     position: sticky;
     left: 0;
     flex: none;
-    width: 8.25rem;
+    width: var(--label);
     height: 100%;
     display: flex;
     align-items: center;
@@ -353,32 +415,64 @@ const seal = (message) =>
     font-stretch: 75%;
     color: var(--muted);
   }
-  .cell.active {
-    background: var(--pale);
-    color: var(--ink);
-  }
   .xored .cell {
     color: var(--ink);
   }
-  .guess .cell,
-  .result .cell,
+  .letters .cell,
   .recovered .cell {
     font-size: 0.9375rem;
     font-stretch: 100%;
     font-weight: 600;
     color: var(--ink);
   }
-  .result .cell.active {
+  .recovered .cell {
+    color: var(--leak);
+  }
+
+  /* One moving frame instead of recoloring hundreds of cells. */
+  .window {
+    position: absolute;
+    top: 0.5rem;
+    left: var(--label);
+    height: calc(var(--row) * 5);
+    padding-top: calc(var(--row) * 3);
+    background: var(--pale);
+    transition: transform 0.09s linear;
+  }
+  .letters {
+    display: flex;
+    height: var(--row);
+  }
+  .outcome .cell {
     color: var(--muted);
   }
-  .result.readable .cell.active {
-    background: var(--leak);
+  .readable .outcome .cell {
+    background: var(--leak-fill);
     color: #fff;
   }
-  .recovered .cell,
-  .recovered .cell.active {
-    background: none;
-    color: var(--leak);
+  @media (prefers-reduced-motion: no-preference) {
+    .readable .outcome .cell {
+      animation: stamp 0.28s calc(var(--i) * 22ms) backwards;
+    }
+    .recovered .cell.filled {
+      animation: drop 0.3s backwards;
+    }
+  }
+  @keyframes stamp {
+    from {
+      transform: scale(1.5);
+      background: transparent;
+      color: transparent;
+    }
+  }
+  @keyframes drop {
+    from {
+      transform: translateY(-1rem);
+      opacity: 0;
+    }
+  }
+  .hidden {
+    visibility: hidden;
   }
 
   .slider {
@@ -389,7 +483,7 @@ const seal = (message) =>
     width: 100%;
     height: 2.75rem;
     margin: 0;
-    accent-color: var(--tint);
+    accent-color: var(--accent);
   }
   .verdict {
     min-height: 2.5em;
@@ -398,7 +492,7 @@ const seal = (message) =>
     font-weight: 700;
     line-height: 1.25;
     letter-spacing: -0.02em;
-    color: var(--tint);
+    color: var(--accent);
     overflow-wrap: anywhere;
   }
   .verdict.leaking {
@@ -440,7 +534,7 @@ const seal = (message) =>
   fieldset input {
     width: 1.15rem;
     height: 1.15rem;
-    accent-color: var(--tint);
+    accent-color: var(--accent);
   }
   .note,
   .tools .note {
@@ -453,8 +547,10 @@ const seal = (message) =>
     .tools {
       grid-template-columns: minmax(0, 1fr);
     }
+    .rows {
+      --label: 6.75rem;
+    }
     .label {
-      width: 6.75rem;
       font-size: 0.8125rem;
     }
   }

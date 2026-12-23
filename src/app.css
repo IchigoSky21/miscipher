@@ -1,13 +1,52 @@
+/*
+ * --accent  blue for text, lines and focus rings
+ * --fill    blue behind white text
+ * --leak    red, reserved for anything an attacker can read or fake
+ */
 :root {
   color-scheme: light;
-  --tint: #2f4b8f;
+  --accent: #2f4b8f;
+  --fill: #2f4b8f;
   --pale: #dce4f2;
   --paper: #fbfcfe;
+  --field: #fff;
+  --sheet: rgb(251 252 254 / 0.9);
   --ink: #17203a;
   --muted: #56617f;
-  --leak: #c8352b; /* reserved for anything an attacker can read */
+  --line: #8492b5;
+  --leak: #c8352b;
+  --leak-fill: #c8352b;
+  --footer: #2f4b8f;
+  --seam: 5.5rem;
+  --header: 4.25rem;
   --gutter: max(1.25rem, calc((100vw - 68rem) / 2));
   --mono: 'Martian Mono Variable', ui-monospace, monospace;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --accent: #a9bdf0;
+  --fill: #4060b2;
+  --pale: #222d4e;
+  --paper: #131a2e;
+  --field: #1a2340;
+  --sheet: rgb(19 26 46 / 0.9);
+  --ink: #e6ebf7;
+  --muted: #a5b0ce;
+  --line: #6675a0;
+  --leak: #ff8f82;
+  --footer: #0d1322;
+}
+
+/* Theme change: the new page spreads out over the old one (see theme.svelte.ts). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+.switching-theme *,
+.switching-theme *::before {
+  transition: none !important;
 }
 
 *,
@@ -18,6 +57,8 @@
 
 html {
   scroll-behavior: smooth;
+  scroll-padding-top: var(--header);
+  -webkit-tap-highlight-color: transparent;
   -webkit-text-size-adjust: 100%;
 }
 
@@ -28,6 +69,13 @@ body {
   font-family: 'Schibsted Grotesk Variable', system-ui, sans-serif;
   font-size: 1.0625rem;
   line-height: 1.55;
+}
+
+button,
+label,
+input,
+a {
+  touch-action: manipulation; /* no double-tap delay */
 }
 
 button,
@@ -55,17 +103,36 @@ h3 {
 }
 
 :focus-visible {
-  outline: 3px solid var(--tint);
+  outline: 3px solid var(--accent);
   outline-offset: 3px;
 }
 
 /* Shared by both labs */
 .lab {
-  padding: clamp(4rem, 9vw, 7rem) var(--gutter) 0;
-  scroll-margin-top: 0;
+  padding: 0 var(--gutter);
+  margin-top: clamp(4rem, 9vw, 7rem);
 }
 .lab:last-child {
   padding-bottom: clamp(4rem, 9vw, 7rem);
+}
+.lab-head {
+  padding-top: clamp(3rem, 6vw, 5rem);
+}
+/* Scroll-linked and transform-only, so it stays off the main thread. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .lab-head {
+      animation: pull-out linear both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 42%;
+    }
+  }
+}
+@keyframes pull-out {
+  from {
+    /* Never further than the seam plus the padding, or it would peek out on top. */
+    transform: translateY(calc(var(--seam) * -1 - 2.5rem));
+  }
 }
 .lead {
   max-width: 62ch;
@@ -84,23 +151,29 @@ h3 {
 .button {
   min-height: 2.75rem;
   padding: 0.5rem 1rem;
-  border: 1.5px solid var(--tint);
+  border: 1.5px solid var(--accent);
   border-radius: 6px;
   background: var(--paper);
-  color: var(--tint);
+  color: var(--accent);
   font-weight: 600;
   cursor: pointer;
+  transition:
+    transform 0.12s,
+    background-color 0.15s;
+}
+.button:active:not(:disabled) {
+  transform: scale(0.96);
 }
 .button:hover:not(:disabled, [aria-pressed='true']) {
   background: var(--pale);
 }
 .button:disabled {
-  border-color: #aab4cb;
+  border-color: var(--line);
   color: var(--muted);
   cursor: not-allowed;
 }
 .button[aria-pressed='true'] {
-  background: var(--tint);
+  background: var(--fill);
   color: #fff;
 }
 .visually-hidden {
@@ -113,6 +186,9 @@ h3 {
 }
 
 @media (max-width: 48rem) {
+  :root {
+    --seam: 4rem;
+  }
   .explain {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -121,5 +197,10 @@ h3 {
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  ::details-content {
+    transition: none !important;
   }
 }

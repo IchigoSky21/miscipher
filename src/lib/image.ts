@@ -1,3 +1,5 @@
+import type { Theme } from './theme.svelte';
+
 /** Raw RGBA pixels. Width is always a multiple of 4, so one row is whole AES blocks. */
 export interface Raster {
   width: number;
@@ -11,6 +13,8 @@ const MAX_SIDE = 512;
 type Color = readonly [number, number, number];
 const TINT: Color = [47, 75, 143];
 const PAPER: Color = [251, 252, 254];
+const NIGHT_TINT: Color = [22, 31, 62];
+const NIGHT_PAPER: Color = [178, 195, 238];
 const LEAK_DARK: Color = [150, 30, 22];
 const LEAK_LIGHT: Color = [232, 92, 80];
 
@@ -40,29 +44,42 @@ export async function rasterFromFile(file: File): Promise<Raster> {
   return toRaster(context);
 }
 
+/** 256 packed colors from dark to light, so painting is one lookup per pixel. */
+function palette(dark: Color, light: Color): Uint32Array {
+  const bytes = new Uint8ClampedArray(256 * 4);
+  for (let level = 0; level < 256; level++) {
+    for (let c = 0; c < 3; c++) bytes[level * 4 + c] = dark[c] + ((light[c] - dark[c]) * level) / 255;
+    bytes[level * 4 + 3] = 255;
+  }
+  return new Uint32Array(bytes.buffer);
+}
+const PLAIN_COLORS: Record<Theme, Uint32Array> = {
+  light: palette(TINT, PAPER),
+  dark: palette(NIGHT_TINT, NIGHT_PAPER),
+};
+const LEAK_COLORS = palette(LEAK_DARK, LEAK_LIGHT);
+
 /**
- * Paints raw bytes as a two-tone image using the first byte of every pixel.
+ * Renders raw bytes as a two-tone picture using the first byte of every pixel.
  * Blocks that share `selected` are painted red.
  */
-export function paint(
-  canvas: HTMLCanvasElement,
+export function render(
   { width, height, data }: Raster,
-  ids: Uint32Array,
-  selected: number | null,
-): void {
+  theme: Theme,
+  ids: Uint32Array | null = null,
+  selected: number | null = null,
+): HTMLCanvasElement {
+  const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d')!;
   const image = context.createImageData(width, height);
-  const out = image.data;
-  for (let pixel = 0; pixel < width * height; pixel++) {
-    const level = data[pixel * 4] / 255;
-    const marked = selected !== null && ids[pixel >> 2] === selected;
-    const dark = marked ? LEAK_DARK : TINT;
-    const light = marked ? LEAK_LIGHT : PAPER;
-    const at = pixel * 4;
-    for (let c = 0; c < 3; c++) out[at + c] = dark[c] + (light[c] - dark[c]) * level;
-    out[at + 3] = 255;
+  const out = new Uint32Array(image.data.buffer);
+  const plainColors = PLAIN_COLORS[theme];
+  for (let pixel = 0; pixel < out.length; pixel++) {
+    const marked = ids !== null && selected !== null && ids[pixel >> 2] === selected;
+    out[pixel] = (marked ? LEAK_COLORS : plainColors)[data[pixel * 4]];
   }
   context.putImageData(image, 0, 0);
+  return canvas;
 }

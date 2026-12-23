@@ -23,6 +23,7 @@
 
 <style>
   fieldset {
+    position: relative;
     display: inline-grid;
     grid-template-columns: 1fr 1fr;
     max-width: 100%;
@@ -32,6 +33,21 @@
     border-radius: 12px;
     background: var(--pale);
   }
+  /* The knob */
+  fieldset::before {
+    content: '';
+    position: absolute;
+    inset: 4px 50% 4px 4px;
+    border-radius: 9px;
+    background: var(--leak-fill);
+    transition:
+      transform 0.32s cubic-bezier(0.3, 1.3, 0.5, 1),
+      background-color 0.2s;
+  }
+  fieldset:has(.right :checked)::before {
+    background: var(--fill);
+    transform: translateX(100%);
+  }
   label {
     position: relative;
     display: block;
@@ -40,6 +56,7 @@
     border-radius: 9px;
     line-height: 1.3;
     cursor: pointer;
+    transition: color 0.2s;
   }
   input {
     position: absolute;
@@ -55,12 +72,7 @@
   span {
     font-size: 0.9375rem;
   }
-  .wrong:has(:checked) {
-    background: var(--leak);
-    color: #fff;
-  }
-  .right:has(:checked) {
-    background: var(--tint);
+  label:has(:checked) {
     color: #fff;
   }
   label:has(:focus-visible) {

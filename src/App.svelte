@@ -1,14 +1,18 @@
 <script lang="ts">
   import Hero from './components/Hero.svelte';
+  import ThemeToggle from './components/ThemeToggle.svelte';
   import { hasWebCrypto } from './lib/crypto/ctr';
   import { i18n, type Lang } from './lib/i18n/store.svelte';
+  import Challenge from './modules/Challenge.svelte';
   import EcbLab from './modules/EcbLab.svelte';
+  import ForgeLab from './modules/ForgeLab.svelte';
   import NonceLab from './modules/NonceLab.svelte';
 
   const languages: { code: Lang; label: string; name: string }[] = [
     { code: 'id', label: 'ID', name: 'Bahasa Indonesia' },
     { code: 'en', label: 'EN', name: 'English' },
   ];
+  const sections = ['ecb', 'nonce', 'forge', 'challenge'] as const;
   const ready = hasWebCrypto();
 
   $effect(() => {
@@ -19,7 +23,10 @@
 
 <header>
   <a class="wordmark" href="#top">Miscipher</a>
-  <nav aria-label={i18n.t.languageLabel}>
+  <nav aria-label={i18n.t.sectionsLabel}>
+    {#each sections as id (id)}<a href="#{id}">{i18n.t.sections[id]}</a>{/each}
+  </nav>
+  <div class="languages" role="group" aria-label={i18n.t.languageLabel}>
     {#each languages as { code, label, name } (code)}
       <button
         type="button"
@@ -29,7 +36,8 @@
         onclick={() => i18n.set(code)}>{label}</button
       >
     {/each}
-  </nav>
+  </div>
+  <ThemeToggle />
 </header>
 
 <main id="top">
@@ -37,6 +45,8 @@
   {#if ready}
     <EcbLab />
     <NonceLab />
+    <ForgeLab />
+    <Challenge />
   {:else}
     <p class="blocked" role="alert">{i18n.t.noWebCrypto}</p>
   {/if}
@@ -50,11 +60,18 @@
 <style>
   header {
     display: flex;
+    position: sticky;
+    z-index: 5;
+    top: 0;
     align-items: center;
-    justify-content: space-between;
-    padding: 0.75rem var(--gutter);
+    gap: 0.5rem;
+    height: var(--header);
+    padding: 0 var(--gutter);
+    border-bottom: 1px solid var(--pale);
+    background: var(--paper);
   }
   .wordmark {
+    margin-right: auto;
     font-size: 1.375rem;
     font-weight: 800;
     letter-spacing: -0.03em;
@@ -63,9 +80,23 @@
   }
   nav {
     display: flex;
-    gap: 0.25rem;
+    gap: 1.5rem;
+    margin-right: 1.5rem;
   }
-  nav button {
+  nav a {
+    padding: 0.6rem 0;
+    color: var(--ink);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  nav a:hover {
+    text-decoration: underline;
+    text-underline-offset: 6px;
+  }
+  .languages {
+    display: flex;
+  }
+  .languages button {
     min-width: 2.75rem;
     min-height: 2.75rem;
     border: 0;
@@ -74,7 +105,7 @@
     font-weight: 600;
     cursor: pointer;
   }
-  nav button[aria-pressed='true'] {
+  .languages button[aria-pressed='true'] {
     color: var(--ink);
     text-decoration: underline;
     text-decoration-thickness: 3px;
@@ -88,11 +119,16 @@
   }
   footer {
     padding: 2.5rem var(--gutter) 3.5rem;
-    background: var(--tint);
+    background: var(--footer);
     color: #fff;
   }
   footer p {
     max-width: 70ch;
     margin: 0 0 0.5rem;
+  }
+  @media (max-width: 56rem) {
+    nav {
+      display: none; /* the opening page lists the same links */
+    }
   }
 </style>

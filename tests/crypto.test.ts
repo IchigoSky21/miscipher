@@ -4,6 +4,8 @@ import { encryptEcb } from '../src/lib/crypto/aes';
 import { analyzeBlocks } from '../src/lib/crypto/blocks';
 import { counterBlock, encryptCtr, randomBytes } from '../src/lib/crypto/ctr';
 import { applyCrib, rankOffsets, toBytes, xor } from '../src/lib/crypto/crib';
+import { forge, gfDivide, gfMultiply, open, seal } from '../src/lib/crypto/gcm';
+import { QUESTIONS } from '../src/lib/challenge';
 import { en } from '../src/lib/i18n/en';
 import { id } from '../src/lib/i18n/id';
 
@@ -114,4 +116,51 @@ describe('nonce reuse', () => {
       expect(hits).toBeLessThan(5);
     });
   }
+});
+
+describe('GCM forgery', () => {
+  it('multiplies like the GCM specification (test case 2)', () => {
+    const h = fromHex('66e94bd4ef8a2c3b884cfa59ca342b2e');
+    const c = fromHex('0388dace60b6a392f328c2b971b2fe78');
+    const product = fromHex('5e2ec746917062882c85b0685353deb7');
+    expect(hex(gfMultiply(c, h))).toBe(hex(product));
+    expect(hex(gfDivide(product, h))).toBe(hex(c));
+  });
+
+  for (const [name, dict] of Object.entries({ id, en })) {
+    const [known, other] = dict.forge.messages.map(toBytes);
+    const wanted = toBytes(dict.forge.wanted);
+
+    it(`${name}: examples are exactly one block`, () => {
+      for (const message of [known, other, wanted]) expect(message.length).toBe(16);
+    });
+
+    it(`${name}: a repeated nonce lets a forged message through`, async () => {
+      for (let i = 0; i < 20; i++) {
+        const key = randomBytes(16);
+        const nonce = randomBytes(12);
+        const [first, second] = [await seal(key, nonce, known), await seal(key, nonce, other)];
+        const fake = forge(first, second, known, wanted);
+        expect(text((await open(key, nonce, fake))!)).toBe(dict.forge.wanted);
+        expect(await open(key, nonce, { ciphertext: fake.ciphertext, tag: first.tag })).toBeNull();
+      }
+    });
+
+    it(`${name}: fresh nonces stop it`, async () => {
+      for (let i = 0; i < 20; i++) {
+        const key = randomBytes(16);
+        const nonce = randomBytes(12);
+        const [first, second] = [await seal(key, nonce, known), await seal(key, randomBytes(12), other)];
+        expect(await open(key, nonce, forge(first, second, known, wanted))).toBeNull();
+      }
+    });
+  }
+});
+
+describe('challenge', () => {
+  it('has a unique id and an explanation for every question', () => {
+    const ids = QUESTIONS.map((question) => question.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const dict of [id, en]) expect(Object.keys(dict.challenge.why).sort()).toEqual([...ids].sort());
+  });
 });

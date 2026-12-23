@@ -18,7 +18,7 @@
   }
   figcaption {
     margin-bottom: 0.5rem;
-    color: var(--tint);
+    color: var(--accent);
     font-weight: 700;
   }
   .wrong figcaption {

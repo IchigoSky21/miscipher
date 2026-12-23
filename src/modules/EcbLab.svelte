@@ -1,12 +1,19 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import CodeSample from '../components/CodeSample.svelte';
+  import Deeper from '../components/Deeper.svelte';
   import ModeToggle, { type Mode } from '../components/ModeToggle.svelte';
-  import { BLOCK_SIZE, encryptEcb } from '../lib/crypto/aes';
-  import { analyzeBlocks } from '../lib/crypto/blocks';
+  import RealCase from '../components/RealCase.svelte';
+  import Seam from '../components/Seam.svelte';
+  import { BLOCK_SIZE } from '../lib/crypto/aes';
+  import type { BlockStats } from '../lib/crypto/blocks';
   import { toHex } from '../lib/crypto/crib';
-  import { counterBlock, encryptCtr, randomBytes } from '../lib/crypto/ctr';
+  import { randomBytes } from '../lib/crypto/ctr';
   import { i18n } from '../lib/i18n/store.svelte';
-  import { paint, PIXELS_PER_BLOCK, rasterFromFile, type Raster } from '../lib/image';
+  import { PIXELS_PER_BLOCK, rasterFromFile, render, type Raster } from '../lib/image';
+  import { encryptImage } from '../lib/image-job';
+  import { onFirstView, prefersReducedMotion, ripple, scan, show as showNow } from '../lib/motion';
+  import { theme } from '../lib/theme.svelte';
   import { drawSample, SAMPLE_NAMES, type SampleName } from '../lib/samples';
 
   const FEW_REPEATS = 0.02;
@@ -36,7 +43,7 @@ const data = await crypto.subtle.encrypt(
   let source = $state.raw<Raster>(drawSample('memo'));
   let key = $state.raw(randomBytes(16));
   // Plaintext and ciphertext travel together so they can never mismatch.
-  let pair = $state.raw<{ plain: Raster; cipher: Raster; mode: Mode } | null>(null);
+  let pair = $state.raw<{ plain: Raster; cipher: Raster; stats: BlockStats; mode: Mode } | null>(null);
   let selectedBlock = $state<number | null>(null);
   let uploadFailed = $state(false);
   let uploadId = 0;
@@ -44,26 +51,22 @@ const data = await crypto.subtle.encrypt(
   let plainCanvas = $state<HTMLCanvasElement>();
   let cipherCanvas = $state<HTMLCanvasElement>();
 
+  // Until this lab is on screen, the right-hand picture is still unencrypted.
+  let arrived = $state(prefersReducedMotion());
+
   $effect(() => {
     const plain = source;
     const currentMode = mode;
-    const finish = (data: Uint8Array<ArrayBuffer>) => {
-      pair = { plain, cipher: { ...plain, data }, mode: currentMode };
-    };
-    if (currentMode === 'wrong') {
-      finish(encryptEcb(key, plain.data));
-      return;
-    }
     let stale = false;
-    void encryptCtr(key, counterBlock(randomBytes(12)), plain.data).then((data) => {
-      if (!stale) finish(data);
+    void encryptImage({ mode: currentMode, key, data: plain.data }).then(({ data, stats }) => {
+      if (!stale) pair = { plain, cipher: { ...plain, data }, stats, mode: currentMode };
     });
     return () => {
       stale = true;
     };
   });
 
-  const stats = $derived(pair && analyzeBlocks(pair.cipher.data));
+  const stats = $derived(pair?.stats ?? null);
   const selectedId = $derived(
     stats && selectedBlock !== null && selectedBlock < stats.total ? stats.ids[selectedBlock] : null,
   );
@@ -71,10 +74,43 @@ const data = await crypto.subtle.encrypt(
     pair?.mode === 'wrong' && stats !== null && stats.repeated / stats.total < FEW_REPEATS,
   );
 
+  $effect(() => cipherCanvas && onFirstView(cipherCanvas, () => (arrived = true)));
+
+  let drawnPair: typeof pair = null;
+  let drawnTheme = theme.current;
+  let origin = 0; // block where a highlight starts or ends
+
   $effect(() => {
-    if (!pair || !stats || !plainCanvas || !cipherCanvas) return;
-    paint(plainCanvas, pair.plain, stats.ids, selectedId);
-    paint(cipherCanvas, pair.cipher, stats.ids, selectedId);
+    if (!pair || !plainCanvas || !cipherCanvas) return;
+    const { plain, cipher, stats } = pair;
+    const colors = theme.current;
+    const plainPicture = render(plain, colors, stats.ids, selectedId);
+    if (!arrived) {
+      showNow(plainCanvas, plainPicture);
+      showNow(cipherCanvas, plainPicture);
+      return;
+    }
+    const cipherPicture = render(cipher, colors, stats.ids, selectedId);
+    if (pair === drawnPair && colors !== drawnTheme) {
+      drawnTheme = colors;
+      showNow(plainCanvas, plainPicture);
+      showNow(cipherCanvas, cipherPicture);
+      return;
+    }
+    drawnTheme = colors;
+    if (pair === drawnPair) {
+      origin = untrack(() => selectedBlock) ?? origin;
+      const column = origin % (plain.width / PIXELS_PER_BLOCK);
+      const x = (column + 0.5) * PIXELS_PER_BLOCK;
+      const y = Math.floor((origin * PIXELS_PER_BLOCK) / plain.width);
+      ripple(plainCanvas, plainPicture, x, y);
+      ripple(cipherCanvas, cipherPicture, x, y);
+      return;
+    }
+    showNow(plainCanvas, plainPicture);
+    if (plain !== drawnPair?.plain) showNow(cipherCanvas, plainPicture);
+    scan(cipherCanvas, cipherPicture);
+    drawnPair = pair;
   });
 
   function show(raster: Raster, name: SampleName | null) {
@@ -113,8 +149,11 @@ const data = await crypto.subtle.encrypt(
 </script>
 
 <section class="lab" id="ecb" aria-labelledby="ecb-title">
-  <h2 id="ecb-title">{t.title}</h2>
-  <p class="lead">{t.lead}</p>
+  <Seam />
+  <div class="lab-head">
+    <h2 id="ecb-title">{t.title}</h2>
+    <p class="lead">{t.lead}</p>
+  </div>
 
   <ModeToggle bind:mode name="ecb-mode" details={{ wrong: 'AES-ECB', right: 'AES-CTR' }} />
 
@@ -139,14 +178,15 @@ const data = await crypto.subtle.encrypt(
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <figure>
       <figcaption>{t.original}</figcaption>
-      <canvas bind:this={plainCanvas} aria-label={t.original} onclick={inspect}></canvas>
+      <canvas width="384" height="256" bind:this={plainCanvas} aria-label={t.original} onclick={inspect}></canvas>
     </figure>
     <!-- svelte-ignore a11y_click_events_have_key_events -->
     <figure>
       <figcaption>{t.encrypted[pair?.mode ?? mode]}</figcaption>
       <canvas
+        width="384"
+        height="256"
         bind:this={cipherCanvas}
-       
         aria-label={t.encrypted[pair?.mode ?? mode]}
         onclick={inspect}
       ></canvas>
@@ -189,6 +229,11 @@ const data = await crypto.subtle.encrypt(
     </div>
     <CodeSample {mode} {code} />
   </div>
+  <Deeper {...t.deeper} />
+  <RealCase
+    content={t.realCase}
+    href="https://www.oaic.gov.au/privacy/privacy-assessments-and-decisions/privacy-decisions/investigation-reports/adobe-systems-software-ireland-ltd-own-motion-investigation-report"
+  />
 </section>
 
 <style>
@@ -212,7 +257,7 @@ const data = await crypto.subtle.encrypt(
     font-size: 0;
   }
   .upload:has(:focus-visible) {
-    outline: 3px solid var(--tint);
+    outline: 3px solid var(--accent);
     outline-offset: 3px;
   }
   .error {
@@ -247,7 +292,7 @@ const data = await crypto.subtle.encrypt(
     font-weight: 700;
     line-height: 1.25;
     letter-spacing: -0.02em;
-    color: var(--tint);
+    color: var(--accent);
   }
   .verdict.leaking {
     color: var(--leak);
